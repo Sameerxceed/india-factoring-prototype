@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approval matrix · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('matrix');
+</script>
+<main class="if-main">
+  <div class="if-page-title">
+    <div><h1>Approval matrix</h1><div class="sub">Cases are routed automatically based on limit and number of deviations. Configurable by Admin in production (backed by a SharePoint list).</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Active rules</h2>
+    <table class="if-table matrix-table">
+      <thead><tr><th>Tier</th><th>Approver</th><th>Rule</th><th>Limit cap</th><th>Deviations cap</th></tr></thead>
+      <tbody>
+        ${APPROVAL_MATRIX.map(t => `
+          <tr>
+            <td class="tier-cell">Tier ${t.tier}</td>
+            <td><span class="badge badge-tier">${t.label}</span></td>
+            <td class="rule-cell">${t.rule}</td>
+            <td>${t.maxLimit === Infinity ? 'No cap' : fmtINR(t.maxLimit)}</td>
+            <td>${t.maxDeviations === Infinity ? 'Any' : t.maxDeviations}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="action-card-note" style="margin-top:0.75rem;">
+      <strong>Escalation rule:</strong> any deviation with expiry &gt; 90 days from raise date bumps the case up by one tier. SLA breaches (no response within target hours) trigger an automated reminder email and, if still unanswered, escalate to the next tier.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Try the router</h2>
+    <div class="form-grid" style="max-width:640px;">
+      <div class="form-row"><label>Requested limit (₹)</label><input type="number" id="lim" value="2500000" step="100000"></div>
+      <div class="form-row"><label>Number of deviations</label><input type="number" id="dev" value="0" min="0" max="5"></div>
+      <div class="form-row" style="grid-column:1/-1;"><label><input type="checkbox" id="long"> Any deviation expires &gt; 90 days out</label></div>
+    </div>
+    <div id="result" style="margin-top:0.5rem; font-size:0.9rem;"></div>
+  </div>
+</main>
+<script>
+function recompute() {
+  const lim = Number(document.getElementById('lim').value);
+  const dev = Number(document.getElementById('dev').value);
+  const lng = document.getElementById('long').checked;
+  const t = routeApprover(lim, dev, lng);
+  document.getElementById('result').innerHTML = `
+    → Routes to <strong>${t.label}</strong> (Tier ${t.tier}) &nbsp; <span style="color:var(--if-grey-500);font-size:0.78rem;">[${t.rule}]</span>`;
+}
+['lim','dev','long'].forEach(id => document.getElementById(id).addEventListener('input', recompute));
+recompute();
+</script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Cases · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('home');
+</script>
+<main class="if-main">
+  <div class="if-page-title">
+    <div>
+      <h1>My cases</h1>
+      <div class="sub">Onboarding and credit-line cases assigned to you.</div>
+    </div>
+    <a href="new-case.html" class="btn btn-primary">+ Start new onboarding</a>
+  </div>
+
+  <table class="if-table">
+    <thead><tr>
+      <th>Case ID</th><th>Customer</th><th>Product</th><th>Requested limit</th><th>Stage</th><th>Created</th><th></th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+const tb = document.getElementById('rows');
+tb.innerHTML = state.cases.map(c => `
+  <tr>
+    <td><a href="case-detail.html?id=${c.id}"><strong>${c.id}</strong></a></td>
+    <td>${c.customer}</td>
+    <td>${c.product}</td>
+    <td>${fmtINR(c.limit)}</td>
+    <td>${stageBadge(c.stage)}</td>
+    <td>${c.createdOn}</td>
+    <td><a class="btn btn-secondary btn-sm" href="case-detail.html?id=${c.id}">Open →</a></td>
+  </tr>`).join('') || `<tr><td colspan="7" class="empty">No cases yet.</td></tr>`;
+</script>
+</body>
+</html>

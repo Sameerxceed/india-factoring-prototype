@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Processing queue · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('processing');
+</script>
+<main class="if-main">
+  <div class="if-page-title">
+    <div><h1>Processing queue</h1><div class="sub">Cases awaiting document verification and deviation handling.</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Awaiting verification</h2>
+    <table class="if-table">
+      <thead><tr><th>Case</th><th>Customer</th><th>Product</th><th>Limit</th><th>Docs</th><th>Deviations</th><th></th></tr></thead>
+      <tbody id="rowsP"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>In approval / on hold</h2>
+    <table class="if-table">
+      <thead><tr><th>Case</th><th>Customer</th><th>Stage</th><th>Routed to</th><th></th></tr></thead>
+      <tbody id="rowsA"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+const inProc = state.cases.filter(c => c.stage === 'Processing');
+const inApp = state.cases.filter(c => ['Approval','OnHold','Credit','Approved','Rejected'].includes(c.stage));
+
+const rp = document.getElementById('rowsP');
+rp.innerHTML = inProc.map(c => {
+  const verified = c.documents.filter(d => d.status==='Verified').length;
+  const total = c.documents.length;
+  return `<tr>
+    <td><a href="case-detail.html?id=${c.id}"><strong>${c.id}</strong></a></td>
+    <td>${c.customer}</td><td>${c.product}</td><td>${fmtINR(c.limit)}</td>
+    <td>${verified}/${total} verified</td>
+    <td>${c.deviations.length || '—'}</td>
+    <td>
+      <a class="btn btn-secondary btn-sm" href="case-detail.html?id=${c.id}">Verify docs</a>
+      <a class="btn btn-warn btn-sm" href="deviation.html?id=${c.id}">Raise deviation</a>
+      <button class="btn btn-primary btn-sm" onclick="sendForApproval('${c.id}')">Send for approval →</button>
+    </td>
+  </tr>`;
+}).join('') || `<tr><td colspan="7" class="empty">No cases awaiting verification.</td></tr>`;
+
+const ra = document.getElementById('rowsA');
+ra.innerHTML = inApp.map(c => {
+  const lastApr = c.approvals.filter(a => a.stage==='Approval' || a.stage==='OnHold').pop();
+  return `<tr>
+    <td><a href="case-detail.html?id=${c.id}"><strong>${c.id}</strong></a></td>
+    <td>${c.customer}</td>
+    <td>${stageBadge(c.stage)}</td>
+    <td>${c.routedTo || (lastApr?.action ?? '—')}</td>
+    <td><a class="btn btn-secondary btn-sm" href="case-detail.html?id=${c.id}">Open</a></td>
+  </tr>`;
+}).join('') || `<tr><td colspan="5" class="empty">No cases in approval.</td></tr>`;
+
+function sendForApproval(id) {
+  const c = getCase(id);
+  const allOk = c.documents.every(d => d.status === 'Verified' || d.status === 'Flagged');
+  if (!allOk) { toast('Verify or flag every document before sending for approval.'); return; }
+  const hasFlagged = c.documents.some(d => d.status === 'Flagged');
+  if (hasFlagged && !c.deviations.length) {
+    if (!confirm('Some documents are flagged but no deviation has been raised. Continue anyway?')) return;
+  }
+  const longDev = c.deviations.some(d => {
+    const days = (new Date(d.expiry) - new Date()) / 86400000;
+    return days > 90;
+  });
+  const tier = routeApprover(c.limit, c.deviations.length, longDev);
+  c.routedTo = tier.label;
+  advanceCase(c, 'Approval', state.currentUser + ' (Processing)', `Routed to ${tier.label} (${tier.rule})`);
+  toast('Sent to ' + tier.label);
+  setTimeout(() => location.reload(), 700);
+}
+</script>
+</body>
+</html>

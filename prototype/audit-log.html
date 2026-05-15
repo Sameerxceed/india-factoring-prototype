@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audit log · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('audit');
+</script>
+<main class="if-main">
+  <div class="if-page-title">
+    <div><h1>Audit log</h1><div class="sub">Append-only system-of-record. Backed by an immutable SharePoint list in production; retained 10 years for RBI compliance.</div></div>
+    <div><input id="q" placeholder="Filter…" class="" style="padding:0.35rem 0.55rem; border:1px solid var(--if-grey-300); border-radius:3px; font-size:0.8rem; width:240px;"></div>
+  </div>
+  <div class="card" id="log"></div>
+</main>
+<script>
+function render(filter='') {
+  const rows = [...state.auditLog].reverse().filter(r =>
+    !filter || (r.action+r.actor).toLowerCase().includes(filter.toLowerCase())
+  );
+  document.getElementById('log').innerHTML = rows.length ? rows.map(r => `
+    <div class="audit-row">
+      <div class="ts">${r.ts}</div>
+      <div class="actor">${r.actor}</div>
+      <div>${r.action}</div>
+    </div>`).join('') : '<div class="empty">No entries match.</div>';
+}
+document.getElementById('q').addEventListener('input', e => render(e.target.value));
+render();
+</script>
+</body>
+</html>

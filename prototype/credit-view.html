@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Credit review · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('credit');
+</script>
+<main class="if-main">
+  <div class="if-page-title">
+    <div><h1>Credit review</h1><div class="sub">Cases approved by management, awaiting final credit validation before going live.</div></div>
+  </div>
+  <div id="list"></div>
+</main>
+<script>
+const list = document.getElementById('list');
+
+function render() {
+  const pending = state.cases.filter(c => c.stage === 'Credit');
+  const live = state.cases.filter(c => c.stage === 'Approved');
+
+  list.innerHTML = (pending.length ? '' : '<div class="empty card">No cases awaiting credit review.</div>') +
+    pending.map(c => `
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+          <div>
+            <h2 style="margin:0;">${c.customer}</h2>
+            <div class="meta">${c.id} · ${c.product} Factoring · Requested ${fmtINR(c.limit)} · ${c.industry || ''}</div>
+          </div>
+          <div>${stageBadge(c.stage)}</div>
+        </div>
+        <div style="margin-top:0.5rem; font-size:0.82rem;">
+          <strong>Docs:</strong> ${c.documents.filter(d=>d.status==='Verified').length}/${c.documents.length} verified ·
+          <strong>Deviations:</strong> ${c.deviations.length} (${c.deviations.filter(d=>d.status==='Approved').length} approved) ·
+          <strong>Routed:</strong> ${c.routedTo || '—'}
+        </div>
+        <div class="form-grid" style="margin-top:0.5rem;">
+          <div class="form-row"><label>Final approved limit (₹)</label><input type="number" id="lim-${c.id}" value="${c.limit}" step="100000"></div>
+          <div class="form-row"><label>Advance ratio (%)</label><input type="number" id="adv-${c.id}" value="80" min="50" max="95"></div>
+          <div class="form-row" style="grid-column:1/-1;"><label>Credit notes</label>
+            <textarea id="notes-${c.id}" rows="2" placeholder="Internal credit assessment, conditions, review cycle..."></textarea>
+          </div>
+        </div>
+        <div style="display:flex; gap:0.4rem; margin-top:0.4rem;">
+          <button class="btn btn-success" onclick="finalise('${c.id}')">Finalise &amp; go live</button>
+          <a class="btn btn-secondary btn-sm" href="case-detail.html?id=${c.id}">Open full case</a>
+        </div>
+      </div>`).join('') +
+    (live.length ? `<div class="if-page-title" style="margin-top:1.25rem;"><div><h1 style="font-size:1rem;">Live credit lines</h1></div></div>` : '') +
+    live.map(c => `
+      <div class="card" style="border-left:3px solid var(--if-green);">
+        <div style="display:flex; justify-content:space-between;">
+          <div><strong>${c.customer}</strong> <span class="meta">${c.id} · ${c.product}</span></div>
+          <div><strong>${fmtINR(c.approvedLimit || c.limit)}</strong> ${stageBadge('Approved')}</div>
+        </div>
+        ${c.creditNotes ? `<div style="font-size:0.78rem;color:var(--if-grey-500); margin-top:0.2rem;">${c.creditNotes}</div>` : ''}
+      </div>`).join('');
+}
+
+function finalise(id) {
+  const c = getCase(id);
+  c.approvedLimit = Number(document.getElementById('lim-'+id).value);
+  c.advanceRatio = Number(document.getElementById('adv-'+id).value);
+  c.creditNotes = document.getElementById('notes-'+id).value || 'Approved per standard credit policy.';
+  advanceCase(c, 'Approved', state.currentUser + ' (Credit)',
+    `Finalised: limit ${fmtINR(c.approvedLimit)}, advance ${c.advanceRatio}% — credit line live`);
+  toast('Credit line live for ' + c.customer);
+  setTimeout(() => location.href = 'case-complete.html?id=' + c.id, 600);
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raise deviation · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('processing');
+</script>
+<main class="if-main" id="root"></main>
+<script>
+const id = getQuery('id');
+const c = getCase(id);
+const root = document.getElementById('root');
+
+if (!c) {
+  root.innerHTML = `<div class="empty">Case not found.</div>`;
+} else {
+  // Default expiry: 60 days out
+  const def = new Date(Date.now() + 60*86400000).toISOString().slice(0,10);
+  root.innerHTML = `
+    <div class="crumb"><a href="processing-queue.html">Processing queue</a> &nbsp;/&nbsp; <a href="case-detail.html?id=${c.id}">${c.id}</a> &nbsp;/&nbsp; Raise deviation</div>
+    <div class="if-page-title"><div>
+      <h1>Raise deviation — ${c.customer}</h1>
+      <div class="sub">Deviations are routed via the approval matrix and tracked with an expiry date.</div>
+    </div></div>
+
+    <div class="card" style="max-width:720px;">
+      <form onsubmit="submitDev(event)">
+        <div class="form-grid">
+          <div class="form-row"><label>Deviation type</label>
+            <select name="type">
+              <option>Missing document waiver</option>
+              <option>Expired document — accept current</option>
+              <option>Financials older than policy</option>
+              <option>KYC variant accepted in lieu</option>
+              <option>Limit utilisation above norm</option>
+              <option>Buyer concentration exception</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="form-row"><label>Expiry date</label><input type="date" name="expiry" value="${def}" required></div>
+          <div class="form-row" style="grid-column:1/-1;"><label>Justification</label>
+            <textarea name="just" rows="3" required placeholder="Explain why this deviation is necessary and what risk it creates."></textarea>
+          </div>
+          <div class="form-row" style="grid-column:1/-1;"><label>Mitigation / compensating control</label>
+            <textarea name="mit" rows="2" placeholder="e.g. additional collateral, shorter review cycle, lower advance ratio"></textarea>
+          </div>
+        </div>
+        <div class="action-card-note">
+          Based on the current limit (${fmtINR(c.limit)}) and ${c.deviations.length+1} deviation(s) this will be routed automatically to the appropriate approver per the approval matrix.
+        </div>
+        <div style="display:flex; gap:0.4rem;">
+          <button class="btn btn-primary" type="submit">Submit deviation</button>
+          <a class="btn btn-secondary" href="case-detail.html?id=${c.id}">Cancel</a>
+        </div>
+      </form>
+    </div>`;
+}
+
+function submitDev(e) {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const dev = {
+    type: f.get('type'),
+    expiry: f.get('expiry'),
+    justification: f.get('just'),
+    mitigation: f.get('mit') || '',
+    status: 'Pending',
+    raisedBy: state.currentUser,
+    raisedOn: new Date().toISOString().slice(0,10),
+    routedTo: '',
+  };
+  const longDev = (new Date(dev.expiry) - new Date())/86400000 > 90;
+  const tier = routeApprover(c.limit, c.deviations.length + 1, longDev);
+  dev.routedTo = tier.label;
+  c.deviations.push(dev);
+  logAudit(state, state.currentUser + ' (Processing)', `${c.id}: Raised deviation "${dev.type}" — routed to ${tier.label}`);
+  saveState(state);
+  toast('Deviation submitted to ' + tier.label);
+  setTimeout(() => location.href = 'case-detail.html?id=' + c.id, 900);
+}
+</script>
+</body>
+</html>

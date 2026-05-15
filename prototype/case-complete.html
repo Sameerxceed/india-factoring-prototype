@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Credit live · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('credit');
+</script>
+<main class="if-main" id="root"></main>
+<script>
+const c = getCase(getQuery('id'));
+const root = document.getElementById('root');
+if (!c) { root.innerHTML = '<div class="empty">Case not found.</div>'; }
+else {
+  root.innerHTML = `
+    <div class="card">
+      <div class="success-hero">
+        <div class="tick">✓</div>
+        <h2>Credit line live for ${c.customer}</h2>
+        <p><strong>${fmtINR(c.approvedLimit || c.limit)}</strong> approved · ${c.product} Factoring · Advance ratio ${c.advanceRatio || 80}%</p>
+        <p style="font-size:0.78rem;">Case ${c.id} · Closed ${nowStamp()}</p>
+      </div>
+    </div>
+    ${renderStepper(c.stage)}
+    <div class="card">
+      <h2>Full audit trail for this case</h2>
+      <div>${c.approvals.map(a => `
+        <div class="audit-row">
+          <div class="ts">${a.ts}</div>
+          <div class="actor">${a.actor}</div>
+          <div>${a.action}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <div style="display:flex;gap:0.4rem;">
+      <a class="btn btn-primary" href="${ROLES[currentRole()].home}">Back to ${ROLES[currentRole()].label} home</a>
+      <a class="btn btn-secondary" href="audit-log.html">View full audit log</a>
+    </div>`;
+}
+</script>
+</body>
+</html>

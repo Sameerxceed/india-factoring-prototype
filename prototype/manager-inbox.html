@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Approvals inbox · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('inbox');
+</script>
+<main class="if-main">
+  <div class="if-page-title">
+    <div><h1>Approvals inbox</h1><div class="sub">In production these arrive as <strong>Outlook actionable cards</strong> — click Approve or Request more info directly from email; no need to open the portal.</div></div>
+  </div>
+  <div id="list"></div>
+</main>
+<script>
+const list = document.getElementById('list');
+
+function render() {
+  const pending = state.cases.filter(c => c.stage === 'Approval');
+  const responded = state.cases.filter(c => ['Credit','Approved','OnHold','Rejected'].includes(c.stage));
+
+  list.innerHTML = (pending.length ? '' : `<div class="empty card">No approvals pending. 🎉</div>`)
+    + pending.map(renderEmail).join('')
+    + (responded.length ? `<div class="if-page-title" style="margin-top:1.25rem;"><div><h1 style="font-size:1rem;">Recent decisions</h1></div></div>` : '')
+    + responded.map(renderResponded).join('');
+}
+
+function renderEmail(c) {
+  const lastApr = c.approvals.filter(a => a.stage==='Approval').pop();
+  const devRows = c.deviations.length ? c.deviations.map(d => `
+    <tr><td>Deviation</td><td><strong>${d.type}</strong> — ${d.justification} <span style="color:var(--if-grey-500);font-size:0.72rem;">(exp ${d.expiry})</span></td></tr>`).join('') : '';
+  const flagged = c.documents.filter(d => d.status==='Flagged');
+  const flagRows = flagged.length ? `<tr><td>Flagged docs</td><td>${flagged.map(d=>`${d.name} (${d.flagReason})`).join('; ')}</td></tr>` : '';
+
+  return `
+    <div class="email-card">
+      <div class="email-head">
+        <div class="from">From <strong>workflow@indiafactoring.in</strong> · To ${ROLES.Manager.user}</div>
+        <div class="ts">${lastApr?.ts || nowStamp()}</div>
+      </div>
+      <div class="email-subject">[Approval required] ${c.id} · ${c.customer} · ${fmtINR(c.limit)}</div>
+      <div class="email-body">
+        <p style="margin:0 0 0.25rem;">Hello ${ROLES.Manager.user},</p>
+        <p style="margin:0 0 0.4rem;">A case is awaiting your decision. Routed to: <strong>${c.routedTo}</strong>.</p>
+        <table>
+          <tr><td>Customer</td><td>${c.customer}</td></tr>
+          <tr><td>Product</td><td>${c.product} Factoring</td></tr>
+          <tr><td>Requested limit</td><td><strong>${fmtINR(c.limit)}</strong></td></tr>
+          <tr><td>Industry</td><td>${c.industry || '—'}</td></tr>
+          <tr><td>Docs status</td><td>${c.documents.filter(d=>d.status==='Verified').length}/${c.documents.length} verified</td></tr>
+          ${flagRows}
+          ${devRows}
+        </table>
+        <div class="action-card-note">Click an action below. Your decision is recorded against this case with timestamp and Entra ID.</div>
+      </div>
+      <div class="email-actions">
+        <button class="btn btn-success btn-sm" onclick="approve('${c.id}')">✓ Approve</button>
+        <button class="btn btn-warn btn-sm" onclick="moreInfo('${c.id}')">? Request more details</button>
+        <button class="btn btn-danger btn-sm" onclick="reject('${c.id}')">✕ Reject</button>
+        <a class="btn btn-link btn-sm" href="case-detail.html?id=${c.id}">Open full case →</a>
+      </div>
+    </div>`;
+}
+
+function renderResponded(c) {
+  const last = c.approvals[c.approvals.length-1];
+  return `<div class="card" style="opacity:0.85;">
+    <div style="display:flex; justify-content:space-between; align-items:baseline;">
+      <div><strong>${c.id}</strong> · ${c.customer} · ${fmtINR(c.limit)}</div>
+      <div>${stageBadge(c.stage)}</div>
+    </div>
+    <div style="font-size:0.75rem; color:var(--if-grey-500); margin-top:0.2rem;">
+      ${last ? `${last.actor} · ${last.ts} · ${last.action}` : ''}
+    </div>
+  </div>`;
+}
+
+function approve(id) {
+  const c = getCase(id);
+  c.deviations.forEach(d => { if (d.status==='Pending') d.status='Approved'; });
+  advanceCase(c, 'Credit', state.currentUser + ' (Management)', `Approved — forwarded to Credit Officer for final review`);
+  toast('Approved. Routed to Credit Officer.');
+  render();
+}
+
+function moreInfo(id) {
+  const c = getCase(id);
+  const note = prompt('What additional information do you need from the team?', 'Please share the latest debtor ageing report and clarify the buyer concentration deviation.');
+  if (!note) return;
+  advanceCase(c, 'OnHold', state.currentUser + ' (Management)', `Requested more info: ${note}`);
+  toast('Sent back to the processing team with your questions.');
+  render();
+}
+
+function reject(id) {
+  if (!confirm('Reject this case?')) return;
+  const c = getCase(id);
+  c.deviations.forEach(d => { if (d.status==='Pending') d.status='Rejected'; });
+  advanceCase(c, 'Rejected', state.currentUser + ' (Management)', 'Rejected at management approval');
+  toast('Case rejected.');
+  render();
+}
+
+render();
+</script>
+</body>
+</html>

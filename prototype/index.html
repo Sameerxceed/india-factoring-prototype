@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>India Factoring · Workflow Hub · Sign in</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="brand-big">
+      <div class="mark">IF</div>
+      <div>
+        <h1>India Factoring · Workflow Hub</h1>
+        <div class="tag">Microsoft 365 single sign-on · Demo environment</div>
+      </div>
+    </div>
+    <p style="font-size:0.82rem; color:var(--if-grey-700); margin:0 0 0.75rem;">Choose a role to enter the prototype. In production this is replaced by Entra ID SSO and role memberships are read from Microsoft Entra groups.</p>
+    <div class="role-grid" id="roleGrid"></div>
+    <div class="login-foot">© 2026 India Factoring &amp; Finance Solutions Pvt. Ltd. · Prototype build</div>
+  </div>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+const tiles = Object.entries(ROLES).map(([k,v]) => `
+  <button class="role-tile" onclick="pick('${k}')">
+    <div class="rt-name">${v.label}</div>
+    <div class="rt-desc">Sign in as ${v.user}</div>
+  </button>`).join('');
+document.getElementById('roleGrid').innerHTML = tiles;
+function pick(role) {
+  setRole(role);
+  window.location.href = ROLES[role].home;
+}
+</script>
+</body>
+</html>

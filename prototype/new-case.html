@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>New onboarding · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('cases');
+</script>
+<main class="if-main">
+  <div class="crumb"><a href="rm-dashboard.html">My cases</a> &nbsp;/&nbsp; New onboarding</div>
+  <div class="if-page-title"><div><h1>Start new customer onboarding</h1><div class="sub">The document checklist is generated automatically based on the product.</div></div></div>
+
+  <div class="card" style="max-width:680px;">
+    <form id="f" onsubmit="submitCase(event)">
+      <div class="form-grid">
+        <div class="form-row"><label>Customer (legal entity) name</label><input name="customer" required placeholder="e.g. Sunrise Engineering Pvt Ltd"></div>
+        <div class="form-row"><label>Product</label>
+          <select name="product"><option>Domestic</option><option>Export</option></select>
+        </div>
+        <div class="form-row"><label>Requested credit limit (₹)</label><input name="limit" type="number" min="100000" step="100000" required placeholder="5000000"></div>
+        <div class="form-row"><label>Industry</label>
+          <select name="industry"><option>Manufacturing</option><option>Auto Ancillary</option><option>Textiles &amp; Apparel</option><option>Engineering</option><option>FMCG</option><option>Services</option></select>
+        </div>
+        <div class="form-row" style="grid-column:1/-1;"><label>Notes for processing team (optional)</label><textarea name="notes" rows="2" placeholder="Anything to flag at the outset"></textarea></div>
+      </div>
+      <div style="display:flex; gap:0.4rem; margin-top:0.5rem;">
+        <button type="submit" class="btn btn-primary">Create case &amp; generate checklist</button>
+        <a href="rm-dashboard.html" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</main>
+<script>
+function submitCase(e) {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const seq = String(state.cases.length + 1).padStart(3,'0');
+  const newCase = {
+    id: 'IF-2026-' + seq,
+    customer: f.get('customer'),
+    product: f.get('product'),
+    limit: Number(f.get('limit')),
+    rm: state.currentUser,
+    createdOn: new Date().toISOString().slice(0,10),
+    stage: 'RM',
+    documents: [],
+    deviations: [],
+    approvals: [],
+    notes: f.get('notes') || '',
+    industry: f.get('industry'),
+  };
+  newCase.documents = buildDocs(newCase);
+  state.cases.push(newCase);
+  logAudit(state, state.currentUser + ' (RM)', `Created case ${newCase.id} for ${newCase.customer} (${fmtINR(newCase.limit)})`);
+  saveState(state);
+  location.href = 'case-detail.html?id=' + newCase.id;
+}
+</script>
+</body>
+</html>

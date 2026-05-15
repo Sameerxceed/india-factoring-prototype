@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Case · India Factoring</title>
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="icon" href="assets/logo.svg">
+</head>
+<body>
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+<script>
+if (!currentRole()) location.href = 'index.html';
+mountShell('cases');
+</script>
+<main class="if-main" id="root"></main>
+<script>
+const id = getQuery('id');
+const c = getCase(id);
+const role = currentRole();
+const root = document.getElementById('root');
+
+if (!c) {
+  root.innerHTML = `<div class="empty">Case not found. <a href="rm-dashboard.html">Back to list</a></div>`;
+} else {
+  render();
+}
+
+function render() {
+  const totalDocs = c.documents.length;
+  const uploaded = c.documents.filter(d => d.status !== 'Pending').length;
+  const verified = c.documents.filter(d => d.status === 'Verified').length;
+  const flagged = c.documents.filter(d => d.status === 'Flagged').length;
+  const canSubmit = uploaded === totalDocs && c.stage === 'RM';
+
+  root.innerHTML = `
+    <div class="crumb"><a href="${role==='RM'?'rm-dashboard.html':'processing-queue.html'}">${role==='RM'?'My cases':'Processing queue'}</a> &nbsp;/&nbsp; ${c.id}</div>
+    <div class="if-page-title">
+      <div>
+        <h1>${c.customer}</h1>
+        <div class="sub">${c.id} · ${c.product} Factoring · Requested limit ${fmtINR(c.limit)} · RM: ${c.rm}</div>
+      </div>
+      <div>${stageBadge(c.stage)}</div>
+    </div>
+
+    ${renderStepper(c.stage)}
+
+    <div class="two-col">
+      <div>
+        <div class="card">
+          <h2>Document checklist (${verified}/${totalDocs} verified · ${uploaded}/${totalDocs} uploaded${flagged ? ` · ${flagged} flagged` : ''})</h2>
+          <div id="docs">${c.documents.map(renderDoc).join('')}</div>
+        </div>
+
+        ${c.deviations.length ? `<div class="card"><h2>Deviations (${c.deviations.length})</h2>${c.deviations.map(renderDev).join('')}</div>` : ''}
+
+        ${c.stage === 'RM' ? `
+          <div style="display:flex; gap:0.4rem;">
+            <button class="btn btn-primary" ${canSubmit?'':'disabled'} onclick="submitToProcessing()">Submit to processing team →</button>
+            ${!canSubmit ? '<div style="font-size:0.75rem;color:var(--if-grey-500);align-self:center;">Upload all documents to enable submission.</div>' : ''}
+          </div>` : ''}
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Case summary</h2>
+          <table style="width:100%; font-size:0.8rem;">
+            <tr><td style="color:var(--if-grey-500); padding:0.15rem 0;">Customer</td><td>${c.customer}</td></tr>
+            <tr><td style="color:var(--if-grey-500); padding:0.15rem 0;">Product</td><td>${c.product} Factoring</td></tr>
+            <tr><td style="color:var(--if-grey-500); padding:0.15rem 0;">Requested limit</td><td>${fmtINR(c.limit)}</td></tr>
+            <tr><td style="color:var(--if-grey-500); padding:0.15rem 0;">Industry</td><td>${c.industry || '—'}</td></tr>
+            <tr><td style="color:var(--if-grey-500); padding:0.15rem 0;">RM</td><td>${c.rm}</td></tr>
+            <tr><td style="color:var(--if-grey-500); padding:0.15rem 0;">Created</td><td>${c.createdOn}</td></tr>
+          </table>
+        </div>
+        <div class="card">
+          <h2>Activity</h2>
+          <div style="font-size:0.76rem;">
+            ${c.approvals.length ? c.approvals.map(a => `
+              <div style="padding:0.3rem 0; border-bottom:1px solid var(--if-grey-100);">
+                <div><strong>${a.actor}</strong> · <span style="color:var(--if-grey-500);">${a.ts}</span></div>
+                <div>${a.action}</div>
+              </div>`).join('') : '<div style="color:var(--if-grey-500);">No actions yet on this case.</div>'}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderDoc(d) {
+  const role = currentRole();
+  let actions = '';
+  if (role === 'RM' && c.stage === 'RM') {
+    if (d.status === 'Pending') {
+      actions = `<button class="btn btn-secondary btn-sm" onclick="uploadDoc(${d.id})">Upload</button>`;
+    } else if (d.status === 'Flagged') {
+      actions = `<button class="btn btn-warn btn-sm" onclick="uploadDoc(${d.id})">Re-upload</button>`;
+    } else {
+      actions = `<span style="font-size:0.7rem;color:var(--if-grey-500);">Uploaded ${d.uploadedAt||''}</span>`;
+    }
+  } else if (role === 'Processing' && c.stage === 'Processing') {
+    if (d.status === 'Uploaded') {
+      actions = `
+        <button class="btn btn-success btn-sm" onclick="verifyDoc(${d.id})">Verify</button>
+        <button class="btn btn-warn btn-sm" onclick="flagDoc(${d.id})">Flag</button>`;
+    } else if (d.status === 'Verified') {
+      actions = `<span style="font-size:0.7rem;color:var(--if-green);">✓ Verified</span>`;
+    } else if (d.status === 'Flagged') {
+      actions = `<span style="font-size:0.7rem;color:var(--if-red);">⚑ ${d.flagReason||''}</span>`;
+    }
+  }
+  return `<div class="doc-row">
+    <div class="name">${d.name}</div>
+    <div class="actions">${docBadge(d.status)} ${actions}</div>
+  </div>`;
+}
+
+function renderDev(d) {
+  return `<div style="padding:0.4rem 0; border-bottom:1px solid var(--if-grey-100); font-size:0.8rem;">
+    <div><strong>${d.type}</strong> &nbsp;·&nbsp; <span class="badge ${d.status==='Approved'?'badge-approved':d.status==='Rejected'?'badge-rejected':'badge-onhold'}">${d.status}</span></div>
+    <div style="color:var(--if-grey-500); font-size:0.74rem;">Expires ${d.expiry} · Routed to ${d.routedTo}</div>
+    <div style="margin-top:0.2rem;">${d.justification}</div>
+  </div>`;
+}
+
+function uploadDoc(idx) {
+  const d = c.documents[idx];
+  d.status = 'Uploaded';
+  d.uploadedAt = new Date().toISOString().slice(0,10);
+  d.flagReason = null;
+  logAudit(state, state.currentUser + ' (RM)', `${c.id}: Uploaded "${d.name}"`);
+  saveState(state);
+  render();
+}
+
+function verifyDoc(idx) {
+  const d = c.documents[idx];
+  d.status = 'Verified';
+  logAudit(state, state.currentUser + ' (Processing)', `${c.id}: Verified "${d.name}"`);
+  saveState(state);
+  render();
+}
+
+function flagDoc(idx) {
+  const d = c.documents[idx];
+  const reasons = ['Missing pages', 'Illegible scan', 'Signature missing', 'Expired', 'Wrong document', 'Other'];
+  const r = prompt('Flag reason:\n' + reasons.map((x,i)=>`${i+1}. ${x}`).join('\n') + '\n\nEnter number:', '1');
+  if (!r) return;
+  const reason = reasons[Number(r)-1] || 'Other';
+  d.status = 'Flagged';
+  d.flagReason = reason;
+  logAudit(state, state.currentUser + ' (Processing)', `${c.id}: Flagged "${d.name}" — ${reason}`);
+  saveState(state);
+  toast('Flagged. RM will be notified.');
+  render();
+}
+
+function submitToProcessing() {
+  advanceCase(c, 'Processing', state.currentUser + ' (RM)', 'Submitted to processing team for verification');
+  toast('Submitted. The processing team has been notified by email.');
+  setTimeout(() => location.href = 'rm-dashboard.html', 900);
+}
+</script>
+</body>
+</html>
